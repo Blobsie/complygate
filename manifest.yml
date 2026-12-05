@@ -1,0 +1,301 @@
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  runtime:
+    name: nodejs22.x
+  description: >-
+    ComplyGate — Automated change-management compliance gates (SOC 2 CC8.1, HIPAA, ISO 27001 A.8.32),
+    separation-of-duties verification, and SHA-256 tamper-evident audit packs for Jira.
+
+modules:
+  jira:issuePanel:
+    - key: complygate-issue-panel
+      resource: issue-panel
+      resolver:
+        function: resolver
+      render: native
+      title: ComplyGate Readiness
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+
+  jira:projectPage:
+    - key: complygate-project-page
+      resource: project-page
+      resolver:
+        function: resolver
+      render: native
+      title: ComplyGate Compliance Center
+
+  jira:dashboardGadget:
+    - key: complygate-dashboard-gadget
+      title: ComplyGate Release Readiness
+      description: Executive SOC 2, HIPAA & ISO 27001 release readiness KPIs, verdict distribution, and top blocked changes for a Jira project.
+      thumbnail: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      resource: dashboard-gadget
+      render: native
+      resolver:
+        function: resolver
+      edit:
+        resource: dashboard-gadget
+        render: native
+
+  jira:workflowValidator:
+    - key: complygate-release-gate
+      name: ComplyGate Release Readiness Gate
+      description: Blocks Jira workflow transitions when ComplyGate detects SoD violations, open blockers, or missing regulated change controls.
+      function: fn-workflow-gate
+
+  jira:workflowPostFunction:
+    - key: complygate-auto-seal
+      name: ComplyGate Auto-Seal Audit Pack
+      description: Automatically creates a chained SHA-256 tamper-evident seal and posts an ADF Auditor Evidence Pack when a Jira issue transitions.
+      function: fn-auto-seal
+
+  jira:entityProperty:
+    - key: complygate-issue-property
+      entityType: issue
+      propertyKey: complygate.status
+      values:
+        - path: verdict
+          type: string
+          searchAlias: complygateVerdict
+        - path: score
+          type: number
+          searchAlias: complygateScore
+        - path: riskLevel
+          type: string
+          searchAlias: complygateRisk
+        - path: driftDetected
+          type: string
+          searchAlias: complygateDrift
+        - path: waived
+          type: string
+          searchAlias: complygateWaived
+
+  trigger:
+    - key: complygate-drift-watch
+      function: fn-drift-watch
+      events:
+        - avi:jira:updated:issue
+
+  scheduledTrigger:
+    - key: complygate-waiver-monitor
+      function: fn-waiver-monitor
+      interval: hour
+
+  webtrigger:
+    - key: complygate-ci-webhook
+      function: fn-ci-webhook
+
+  rovo:agent:
+    - key: complygate-auditor
+      name: ComplyGate Compliance Auditor
+      description: >-
+        Audits Jira issues against SOC 2 CC8.1, HIPAA, and ISO 27001 A.8.32 change controls,
+        detects separation-of-duties violations, logs verification evidence, and seals audit packs.
+      prompt: >
+        You are the ComplyGate Compliance Auditor for regulated engineering teams (FinTech & HealthTech).
+        Always ground your assessment in live Jira context using your actions before answering:
+        - Use evaluate-change-gate when asked whether a specific Jira issue is ready to ship or compliant.
+        - Use scan-project-compliance when asked to audit a project, sprint, or release backlog.
+        - Use record-compliance-evidence when a user or workflow provides CI tests, security scans, QA sign-off, or rollback runbooks.
+        - Use generate-audit-pack when asked to seal and archive an Auditor Evidence Pack.
+        - Use verify-audit-trail when asked to verify SHA-256 hash chain integrity, check post-seal drift, or detect simulated demo sign-offs.
+        - Use draft-remediation-plan when asked how to fix failing compliance controls or draft a framework-specific rollback runbook.
+        Clearly call out BLOCKED verdicts, Separation of Duties (SoD) violations, missing rollback plans,
+        active or expired emergency waivers, and exact remediation steps with scores out of 100.
+      conversationStarters:
+        - "Is this Jira issue ready to ship under SOC 2 CC8.1?"
+        - "Scan my project for blocked compliance changes"
+        - "Generate and seal an Auditor Evidence Pack for this ticket"
+        - "Verify SHA-256 audit trail integrity for this issue"
+      actions:
+        - evaluate-change-gate
+        - record-compliance-evidence
+        - scan-project-compliance
+        - generate-audit-pack
+        - verify-audit-trail
+        - draft-remediation-plan
+      skills:
+        - complygate-skill
+
+  rovo:skill:
+    - key: complygate-skill
+      source:
+        dir: skills/complygate-mcp
+      dependencies:
+        tools:
+          - evaluate-change-gate
+          - record-compliance-evidence
+          - scan-project-compliance
+          - generate-audit-pack
+          - verify-audit-trail
+          - draft-remediation-plan
+
+  rovo:mcp:
+    - key: complygate-mcp
+      name: ComplyGate MCP Server
+      tools:
+        - evaluate-change-gate
+        - record-compliance-evidence
+        - scan-project-compliance
+        - generate-audit-pack
+        - verify-audit-trail
+        - draft-remediation-plan
+
+  action:
+    - key: evaluate-change-gate
+      name: Evaluate Change Gate
+      function: fn-evaluate-gate
+      actionVerb: GET
+      description: Evaluates a Jira issue against SOC 2 CC8.1, HIPAA, or ISO 27001 A.8.32 controls and returns score, verdict, and remediation steps.
+      inputs:
+        issueKey:
+          title: Issue Key
+          type: string
+          required: true
+          description: Jira issue key to evaluate (e.g. FIN-12).
+        frameworkId:
+          title: Framework ID
+          type: string
+          required: false
+          description: Optional framework override (SOC2_CC8_1, HIPAA_CHANGE, or ISO27001_A832).
+
+    - key: record-compliance-evidence
+      name: Record Compliance Evidence
+      function: fn-record-evidence
+      actionVerb: CREATE
+      description: Attaches CI test, security scan, QA verification, or rollback plan evidence to a Jira issue and recomputes its readiness score.
+      inputs:
+        issueKey:
+          title: Issue Key
+          type: string
+          required: true
+          description: Jira issue key to attach evidence to (e.g. FIN-12).
+        evidenceType:
+          title: Evidence Type
+          type: string
+          required: true
+          description: One of CI_TEST, SECURITY_SCAN, QA_VERIFICATION, ROLLBACK_PLAN, PEER_REVIEW, OTHER.
+        summary:
+          title: Evidence Summary
+          type: string
+          required: true
+          description: Concise summary of the test/scan/rollback verification result.
+        referenceUrl:
+          title: Reference URL
+          type: string
+          required: false
+          description: Optional URL to GitHub Actions run, PR, security report, or Confluence runbook.
+        source:
+          title: Source
+          type: string
+          required: false
+          description: Optional origin identifier (e.g. MCP_AGENT, ROVO_AGENT, CI_PIPELINE).
+
+    - key: scan-project-compliance
+      name: Scan Project Compliance
+      function: fn-scan-project
+      actionVerb: GET
+      description: Scans up to 25 recent Jira issues in a project and returns prioritized readiness stats and blocking compliance gaps.
+      inputs:
+        projectKey:
+          title: Project Key
+          type: string
+          required: true
+          description: Jira project key to audit (e.g. FIN).
+        frameworkId:
+          title: Framework ID
+          type: string
+          required: false
+          description: Optional framework override (SOC2_CC8_1, HIPAA_CHANGE, or ISO27001_A832).
+        maxResults:
+          title: Max Results
+          type: integer
+          required: false
+          description: Maximum number of recent issues to scan (1 to 25).
+
+    - key: generate-audit-pack
+      name: Generate Sealed Audit Pack
+      function: fn-generate-audit
+      actionVerb: CREATE
+      description: Computes a chained SHA-256 tamper-evident seal, generates a Markdown Auditor Evidence Pack, and posts an ADF audit comment to Jira.
+      inputs:
+        issueKey:
+          title: Issue Key
+          type: string
+          required: true
+          description: Jira issue key to seal and archive.
+        postToJira:
+          title: Post Comment to Jira
+          type: boolean
+          required: false
+          description: Whether to post the ADF Auditor Evidence Pack comment directly to the Jira issue (defaults to true).
+
+    - key: verify-audit-trail
+      name: Verify SHA-256 Audit Trail
+      function: fn-verify-audit
+      actionVerb: GET
+      description: Verifies SHA-256 hash chain continuity, detects post-seal drift or tampering, and reports peer approval provenance.
+      inputs:
+        issueKey:
+          title: Issue Key
+          type: string
+          required: true
+          description: Jira issue key whose audit trail to verify (e.g. FIN-12).
+
+    - key: draft-remediation-plan
+      name: Draft Remediation Plan
+      function: fn-draft-remediation
+      actionVerb: GET
+      description: Generates prioritized remediation steps, framework-tailored rollback runbook template, and suggested MCP commands to unblock a Jira issue.
+      inputs:
+        issueKey:
+          title: Issue Key
+          type: string
+          required: true
+          description: Jira issue key to generate remediation steps for (e.g. FIN-12).
+        frameworkId:
+          title: Framework ID
+          type: string
+          required: false
+          description: Optional framework override (SOC2_CC8_1, HIPAA_CHANGE, or ISO27001_A832).
+
+  function:
+    - key: resolver
+      handler: index.resolverHandler
+    - key: fn-evaluate-gate
+      handler: index.evaluateChangeGate
+    - key: fn-record-evidence
+      handler: index.recordComplianceEvidence
+    - key: fn-scan-project
+      handler: index.scanProjectCompliance
+    - key: fn-generate-audit
+      handler: index.generateAuditPack
+    - key: fn-verify-audit
+      handler: index.verifyAuditTrail
+    - key: fn-draft-remediation
+      handler: index.draftRemediationPlan
+    - key: fn-workflow-gate
+      handler: index.validateReleaseTransition
+    - key: fn-auto-seal
+      handler: index.autoSealOnTransition
+    - key: fn-drift-watch
+      handler: index.handleIssueUpdated
+    - key: fn-waiver-monitor
+      handler: index.monitorExpiredWaivers
+    - key: fn-ci-webhook
+      handler: index.handleCiWebhook
+
+resources:
+  - key: issue-panel
+    path: src/frontend/issuePanel.jsx
+  - key: project-page
+    path: src/frontend/projectPage.jsx
+  - key: dashboard-gadget
+    path: src/frontend/dashboardGadget.jsx
+
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
