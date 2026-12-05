@@ -33,6 +33,19 @@ const VERDICT_APPEARANCE = {
   BLOCKED: 'removed',
 };
 
+const SHORT_FRAMEWORK_LABEL = {
+  SOC2_CC8_1: 'SOC 2',
+  HIPAA_CHANGE: 'HIPAA',
+  ISO27001_A832: 'ISO 27001',
+};
+
+const SHORT_VERDICT_LABEL = {
+  READY_TO_SHIP: 'READY',
+  WAIVED: 'WAIVED',
+  CONDITIONAL_REVIEW: 'REVIEW',
+  BLOCKED: 'BLOCKED',
+};
+
 const WAIVER_TTL_OPTIONS = [
   { label: '24 Hours (P0 Hotfix)', value: 24 },
   { label: '48 Hours (Weekend Window)', value: 48 },
@@ -462,7 +475,9 @@ function IssuePanelApp() {
                   key={fw.frameworkId}
                   appearance={VERDICT_APPEARANCE[fw.verdict] || 'default'}
                 >
-                  {`${fw.standardCode}: ${fw.score}/100 (${fw.verdict})`}
+                  {`${SHORT_FRAMEWORK_LABEL[fw.frameworkId] || fw.standardCode}: ${fw.score} (${
+                    SHORT_VERDICT_LABEL[fw.verdict] || fw.verdict
+                  })`}
                 </Lozenge>
               ))}
             </Inline>

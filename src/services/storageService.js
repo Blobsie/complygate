@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { kvs } from '@forge/kvs';
 import {
   DEFAULT_POLICY,
@@ -19,8 +19,6 @@ const ACTIVE_WAIVERS_KEY = 'complygate:waivers:active';
 
 const projectKeyFor = (projectKey) => `complygate:project:${String(projectKey).toUpperCase()}`;
 const issueKeyFor = (issueKey) => `complygate:issue:${String(issueKey).toUpperCase()}`;
-const webhookSecretKeyFor = (projectKey) =>
-  `complygate:secret:webhook:${String(projectKey).toUpperCase()}`;
 
 function normalizeStoredIssueRecord(stored = {}) {
   const approvers = normalizeApprovers(stored);
@@ -322,24 +320,6 @@ export async function resetIssueRecord(issueKey) {
     waiver: null,
     waiverHistory: [],
   });
-}
-
-export async function getProjectWebhookSecret(projectKey) {
-  if (!projectKey) return null;
-  const secret = await kvs.getSecret(webhookSecretKeyFor(projectKey));
-  return typeof secret === 'string' && secret.length > 0 ? secret : null;
-}
-
-export async function rotateProjectWebhookSecret(projectKey) {
-  if (!projectKey) {
-    throw new Error('projectKey is required');
-  }
-  const secret = `cg_wh_${randomBytes(24).toString('hex')}`;
-  await kvs.setSecret(webhookSecretKeyFor(projectKey), secret);
-  return {
-    secret,
-    rotatedAt: new Date().toISOString(),
-  };
 }
 
 export async function appendSeal(issueKey, seal) {

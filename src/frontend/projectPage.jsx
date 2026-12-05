@@ -103,8 +103,6 @@ allowed-tools: evaluate-change-gate record-compliance-evidence scan-project-comp
 
 function ProjectPageApp() {
   const [data, setData] = useState(null);
-  const [webhookSetup, setWebhookSetup] = useState(null);
-  const [revealedSecret, setRevealedSecret] = useState('');
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [error, setError] = useState('');
@@ -119,12 +117,6 @@ function ProjectPageApp() {
     try {
       const res = await invoke('getProjectDashboard');
       setData(res);
-      try {
-        const wh = await invoke('getCiWebhookSetup', { projectKey: res?.projectKey });
-        setWebhookSetup(wh);
-      } catch {
-        setWebhookSetup(null);
-      }
     } catch (err) {
       setError(err?.message || 'Failed to load project compliance dashboard.');
     } finally {
@@ -163,20 +155,6 @@ function ProjectPageApp() {
       await loadDashboard();
     } catch (err) {
       setError(err?.message || 'Failed to update governance policy.');
-    } finally {
-      setUpdating(false);
-    }
-  };
-
-  const handleRotateWebhookSecret = async () => {
-    setUpdating(true);
-    setError('');
-    try {
-      const res = await invoke('rotateCiWebhookSecret', { projectKey: data?.projectKey });
-      setWebhookSetup(res);
-      setRevealedSecret(res?.newSecret || '');
-    } catch (err) {
-      setError(err?.message || 'Failed to rotate CI/CD webhook secret.');
     } finally {
       setUpdating(false);
     }
@@ -315,20 +293,6 @@ function ProjectPageApp() {
   const currentMinScoreOption =
     MIN_SCORE_OPTIONS.find((o) => o.value === activePolicy.minPassingScore) ||
     MIN_SCORE_OPTIONS[2];
-  const webhookUrlDisplay =
-    webhookSetup?.webhookUrl ||
-    (isAdmin ? '<deploy-app-to-generate-webtrigger-url>' : '<Project Admin Only>');
-  const ciSnippet = `curl -X POST "${webhookUrlDisplay}" \\
-  -H "Content-Type: application/json" \\
-  -H "x-complygate-secret: YOUR_COMPLYGATE_WEBHOOK_SECRET" \\
-  -d '{
-    "issueKey": "${data.projectKey}-1",
-    "evidenceType": "CI_TEST",
-    "summary": "GitHub Actions CI passed (148/148 tests, 0 CVEs)",
-    "commitSha": "a1b2c3d4e5f6",
-    "referenceUrl": "https://github.com/org/repo/actions/runs/12345",
-    "source": "GITHUB_ACTIONS"
-  }'`;
 
   return (
     <Box padding="space.300">
@@ -362,7 +326,14 @@ function ProjectPageApp() {
               </Stack>
               <Stack space="space.050">
                 <Text>Average Score</Text>
-                <Badge max={100} appearance="added">
+                <Badge
+                  max={100}
+                  appearance={
+                    data.stats.averageScore >= activePolicy.minPassingScore
+                      ? 'added'
+                      : 'important'
+                  }
+                >
                   {data.stats.averageScore}
                 </Badge>
               </Stack>
@@ -415,11 +386,11 @@ function ProjectPageApp() {
 
         <Tabs id="complygate-project-tabs">
           <TabList>
-            <Tab>Release Readiness Backlog ({filteredIssues.length}/{data.issues.length})</Tab>
-            <Tab>Executive Analytics</Tab>
-            <Tab>Auditor Export Suite</Tab>
-            <Tab>Policy & CI/CD Webhook</Tab>
-            <Tab>MCP & Rovo Agent Setup</Tab>
+            <Tab>Backlog ({filteredIssues.length}/{data.issues.length})</Tab>
+            <Tab>Analytics</Tab>
+            <Tab>Exports</Tab>
+            <Tab>Policy</Tab>
+            <Tab>MCP & Rovo</Tab>
           </TabList>
 
           <TabPanel>
@@ -569,8 +540,8 @@ function ProjectPageApp() {
                   title="Read-Only Governance View (Project Admin Required)"
                 >
                   <Text>
-                    Jira Project Administrator permission (ADMINISTER_PROJECTS) is required to modify
-                    compliance standards, governance policies, or CI/CD webhook secrets.
+                    Jira Administrator or Project Administrator permission is required to modify
+                    compliance standards or project governance policies.
                   </Text>
                 </SectionMessage>
               )}
@@ -592,104 +563,47 @@ function ProjectPageApp() {
                       onChange={(opt) => handlePolicyPatch({ minPassingScore: opt.value })}
                     />
                   </Box>
-                  <Toggle
-                    id="policy-dual-sod"
-                    label="Require Dual Peer Sign-Off on CRITICAL Changes (4-Eyes Control)"
-                    isChecked={Boolean(activePolicy.requireDualSignOffOnCritical)}
-                    isDisabled={updating || !isAdmin}
-                    onChange={(e) =>
-                      handlePolicyPatch({
-                        requireDualSignOffOnCritical:
-                          typeof e === 'boolean' ? e : Boolean(e?.target?.checked),
-                      })
-                    }
-                  />
-                  <Toggle
-                    id="policy-require-seal"
-                    label="Require Valid SHA-256 Seal Before Workflow Done"
-                    isChecked={Boolean(activePolicy.requireSealBeforeDone)}
-                    isDisabled={updating || !isAdmin}
-                    onChange={(e) =>
-                      handlePolicyPatch({
-                        requireSealBeforeDone:
-                          typeof e === 'boolean' ? e : Boolean(e?.target?.checked),
-                      })
-                    }
-                  />
-                  <Toggle
-                    id="policy-strict-gate"
-                    label="Strict Workflow Gate (Block CONDITIONAL_REVIEW Transitions)"
-                    isChecked={Boolean(activePolicy.strictWorkflowGate)}
-                    isDisabled={updating || !isAdmin}
-                    onChange={(e) =>
-                      handlePolicyPatch({
-                        strictWorkflowGate:
-                          typeof e === 'boolean' ? e : Boolean(e?.target?.checked),
-                      })
-                    }
-                  />
-                  <Toggle
-                    id="policy-sandbox-mode"
-                    label="Enable Judge Sandbox (Demo Helpers — disable for Production Mode)"
-                    isChecked={activePolicy.sandboxModeEnabled !== false}
-                    isDisabled={updating || !isAdmin}
-                    onChange={(e) =>
-                      handlePolicyPatch({
-                        sandboxModeEnabled:
-                          typeof e === 'boolean' ? e : Boolean(e?.target?.checked),
-                      })
-                    }
-                  />
-                </Stack>
-              </Box>
-
-              <Box padding="space.200" backgroundColor="elevation.surface.sunken">
-                <Stack space="space.150">
-                  <Inline spread="space-between" alignBlock="center" shouldWrap>
-                    <Stack space="space.050">
-                      <Heading size="small">Inbound CI/CD Evidence Webhook (Forge Webtrigger)</Heading>
-                      <Text>
-                        Stream CI test & SAST scan results from GitHub Actions, Bitbucket Pipelines,
-                        or GitLab CI directly into Jira issues using encrypted @forge/kvs secrets.
-                      </Text>
-                    </Stack>
-                    <Button
-                      appearance="primary"
-                      isDisabled={updating || !isAdmin}
-                      onClick={handleRotateWebhookSecret}
-                    >
-                      {webhookSetup?.configured
-                        ? 'Rotate Webhook Secret'
-                        : 'Generate Webhook Secret'}
-                    </Button>
-                  </Inline>
-
-                  <Inline space="space.100" alignBlock="center" shouldWrap>
-                    <Text weight="semibold">Secret Status:</Text>
-                    <Lozenge appearance={webhookSetup?.configured ? 'success' : 'moved'}>
-                      {webhookSetup?.configured
-                        ? `Configured (${webhookSetup.secretPreview})`
-                        : 'Not Configured'}
-                    </Lozenge>
-                  </Inline>
-
-                  {revealedSecret && (
-                    <SectionMessage
-                      appearance="warning"
-                      title="Copy Your New CI/CD Webhook Secret Now"
-                    >
-                      <Stack space="space.100">
-                        <Text>
-                          This secret is stored encrypted in Forge KVS and will not be shown in
-                          full again. Store it as COMPLYGATE_WEBHOOK_SECRET in your CI runner:
-                        </Text>
-                        <CodeBlock language="text" text={revealedSecret} />
-                      </Stack>
-                    </SectionMessage>
-                  )}
-
-                  <Heading size="xsmall">GitHub Actions / cURL Example</Heading>
-                  <CodeBlock language="bash" text={ciSnippet} />
+                  {[
+                    {
+                      id: 'policy-dual-sod',
+                      field: 'requireDualSignOffOnCritical',
+                      label: 'Require Dual Peer Sign-Off on CRITICAL Changes (4-Eyes Control)',
+                      checked: Boolean(activePolicy.requireDualSignOffOnCritical),
+                    },
+                    {
+                      id: 'policy-require-seal',
+                      field: 'requireSealBeforeDone',
+                      label: 'Require Valid SHA-256 Seal Before Workflow Done',
+                      checked: Boolean(activePolicy.requireSealBeforeDone),
+                    },
+                    {
+                      id: 'policy-strict-gate',
+                      field: 'strictWorkflowGate',
+                      label: 'Strict Workflow Gate (Block CONDITIONAL_REVIEW Transitions)',
+                      checked: Boolean(activePolicy.strictWorkflowGate),
+                    },
+                    {
+                      id: 'policy-sandbox-mode',
+                      field: 'sandboxModeEnabled',
+                      label: 'Enable Judge Sandbox (Demo Helpers — disable for Production Mode)',
+                      checked: activePolicy.sandboxModeEnabled !== false,
+                    },
+                  ].map(({ id, field, label, checked }) => (
+                    <Inline key={id} space="space.100" alignBlock="center">
+                      <Toggle
+                        id={id}
+                        label={label}
+                        isChecked={checked}
+                        isDisabled={updating || !isAdmin}
+                        onChange={(e) =>
+                          handlePolicyPatch({
+                            [field]: typeof e === 'boolean' ? e : Boolean(e?.target?.checked),
+                          })
+                        }
+                      />
+                      <Label labelFor={id}>{label}</Label>
+                    </Inline>
+                  ))}
                 </Stack>
               </Box>
             </Stack>

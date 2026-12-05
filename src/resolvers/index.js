@@ -1,5 +1,4 @@
-import Resolver from '@forge/resolver';
-import { webTrigger } from '@forge/api';
+import ResolverPkg from '@forge/resolver';
 import {
   FRAMEWORKS,
   RISK_RANK,
@@ -35,17 +34,21 @@ import {
   getIssueRecord,
   getIssueRecordsBatch,
   getProjectConfig,
-  getProjectWebhookSecret,
   grantIssueWaiver,
   recordSignOff,
   resetIssueRecord,
   revokeIssueWaiver,
   revokeSignOff,
-  rotateProjectWebhookSecret,
   saveIssueRecord,
   setProjectConfig,
 } from '../services/storageService.js';
 
+const Resolver =
+  typeof ResolverPkg === 'function'
+    ? ResolverPkg
+    : typeof ResolverPkg?.default === 'function'
+      ? ResolverPkg.default
+      : ResolverPkg?.default?.default;
 const resolver = new Resolver();
 const VALID_RISK_OVERRIDES = new Set(['AUTO', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
 
@@ -162,60 +165,6 @@ resolver.define('updateProjectPolicy', async (req) => {
     },
   });
   return { ok: true, projectKey, projectConfig };
-});
-
-resolver.define('getCiWebhookSetup', async (req) => {
-  const projectKey = extractProjectKey(req);
-  if (!projectKey) {
-    throw new Error('projectKey is required.');
-  }
-  const [isAdmin, secret] = await Promise.all([
-    checkProjectAdmin(projectKey),
-    getProjectWebhookSecret(projectKey),
-  ]);
-  if (!isAdmin) {
-    return {
-      projectKey,
-      webhookUrl: null,
-      configured: Boolean(secret),
-      secretPreview: null,
-    };
-  }
-  let webhookUrl = '<deploy-app-to-generate-webtrigger-url>';
-  try {
-    webhookUrl = await webTrigger.getUrl('complygate-ci-webhook');
-  } catch {
-    // Fallback before first cloud deployment
-  }
-  return {
-    projectKey,
-    webhookUrl,
-    configured: Boolean(secret),
-    secretPreview: secret ? `${secret.slice(0, 8)}...${secret.slice(-4)}` : null,
-  };
-});
-
-resolver.define('rotateCiWebhookSecret', async (req) => {
-  const projectKey = extractProjectKey(req);
-  if (!projectKey) {
-    throw new Error('projectKey is required.');
-  }
-  await assertProjectAdmin(projectKey, 'rotate the CI/CD webhook secret');
-  let webhookUrl = '<deploy-app-to-generate-webtrigger-url>';
-  try {
-    webhookUrl = await webTrigger.getUrl('complygate-ci-webhook');
-  } catch {
-    // Fallback before first cloud deployment
-  }
-  const { secret, rotatedAt } = await rotateProjectWebhookSecret(projectKey);
-  return {
-    projectKey,
-    webhookUrl,
-    configured: true,
-    newSecret: secret,
-    secretPreview: `${secret.slice(0, 8)}...${secret.slice(-4)}`,
-    rotatedAt,
-  };
 });
 
 resolver.define('setRiskOverride', async (req) => {
