@@ -123,7 +123,7 @@ resolver.define('getIssueCompliance', async (req) => {
   if (!issueKey) {
     throw new Error('Unable to determine Jira issue key from context.');
   }
-  return buildIssueSnapshot(issueKey, extractProjectKey(req));
+  return buildAndSyncSnapshot(issueKey, extractProjectKey(req));
 });
 
 resolver.define('updateProjectFramework', async (req) => {
