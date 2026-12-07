@@ -4,7 +4,7 @@
 
 [![Runs on Atlassian](https://img.shields.io/badge/Runs_on_Atlassian-Eligible-0052CC?style=flat-square&logo=atlassian)](https://developer.atlassian.com/platform/forge/runs-on-atlassian/)
 [![Forge Runtime](https://img.shields.io/badge/Forge-nodejs22.x%20%7C%20UI%20Kit%202-00875A?style=flat-square)](https://developer.atlassian.com/platform/forge/)
-[![Unit Tests](https://img.shields.io/badge/Tests-33%2F33%20Passing-36B37E?style=flat-square)](#local-development--verification)
+[![Unit Tests](https://img.shields.io/badge/Tests-34%2F34%20Passing-36B37E?style=flat-square)](#local-development--verification)
 [![Codegeist 2026](https://img.shields.io/badge/Codegeist-2026-6554C0?style=flat-square)](docs/DEVPOST_SUBMISSION.md)
 
 > **Codegeist 2026** submission targeting **Apps for Specialized Industries** (*FinTech / HealthTech*), **Best Atlassian MCP Apps** (`rovo:mcp`), and **Best Rovo Agents** (`rovo:agent`).

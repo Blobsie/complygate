@@ -32,6 +32,13 @@ const VERDICT_COLOR_MAP = {
   BLOCKED: '#DE350B',
 };
 
+const RISK_APPEARANCE = {
+  LOW: 'success',
+  MEDIUM: 'inprogress',
+  HIGH: 'moved',
+  CRITICAL: 'removed',
+};
+
 const PROJECT_KEY_RE = /^[A-Z][A-Z0-9_]{0,29}$/;
 
 function GadgetEditView({ initialProjectKey }) {
@@ -165,6 +172,7 @@ function GadgetDashboardView({ projectKey }) {
   const tableHead = {
     cells: [
       { key: 'issue', content: 'Issue' },
+      { key: 'risk', content: 'Risk' },
       { key: 'score', content: 'Score' },
       { key: 'verdict', content: 'Status' },
     ],
@@ -174,6 +182,14 @@ function GadgetDashboardView({ projectKey }) {
     key: row.issueKey,
     cells: [
       { key: `${row.issueKey}-k`, content: <Text weight="semibold">{row.issueKey}</Text> },
+      {
+        key: `${row.issueKey}-r`,
+        content: (
+          <Lozenge appearance={RISK_APPEARANCE[row.riskLevel] || 'default'}>
+            {row.riskLevel || 'MEDIUM'}
+          </Lozenge>
+        ),
+      },
       { key: `${row.issueKey}-s`, content: `${row.score}/100` },
       {
         key: `${row.issueKey}-v`,
@@ -216,7 +232,14 @@ function GadgetDashboardView({ projectKey }) {
         <Inline space="space.200" shouldWrap>
           <Stack space="space.050">
             <Text>Avg Score</Text>
-            <Badge max={100} appearance="added">
+            <Badge
+              max={100}
+              appearance={
+                data.stats.averageScore >= (data.policy?.minPassingScore || 85)
+                  ? 'added'
+                  : 'important'
+              }
+            >
               {data.stats.averageScore}
             </Badge>
           </Stack>

@@ -450,6 +450,12 @@ function classifyRemoteLinks(remoteLinks = []) {
   });
 }
 
+function isComplyGateSystemComment(text) {
+  return /^\s*complygate\s+(audit\s+pack|emergency\s+waiver\s+expired)\b/i.test(
+    String(text || '')
+  );
+}
+
 function computeStateFingerprint({
   issueKey,
   frameworkId,
@@ -463,6 +469,7 @@ function computeStateFingerprint({
   approvers,
   policy,
   waiver,
+  waiverStatus,
 }) {
   return computeSha256({
     issueKey,
@@ -481,7 +488,9 @@ function computeStateFingerprint({
     policyDualSignOff: policy.requireDualSignOffOnCritical,
     policySandboxMode: policy.sandboxModeEnabled,
     waiverStateKey: waiver
-      ? `${waiver.id}:${waiver.expiresAt}:${waiver.grantedByAccountId || ''}:${waiver.revokedAt || 'active'}`
+      ? `${waiver.id}:${waiver.expiresAt}:${waiver.grantedByAccountId || ''}:${
+          waiverStatus || (waiver.revokedAt ? 'REVOKED' : 'ACTIVE')
+        }`
       : null,
   });
 }
@@ -504,7 +513,10 @@ export function evaluateCompliance({
   const summary = fields.summary || '(Untitled Issue)';
   const descriptionText = extractPlainText(fields.description);
   const commentsText = Array.isArray(fields.comment?.comments)
-    ? fields.comment.comments.map((c) => extractPlainText(c.body)).join(' ')
+    ? fields.comment.comments
+        .map((c) => extractPlainText(c.body))
+        .filter((text) => !isComplyGateSystemComment(text))
+        .join(' ')
     : '';
 
   const evidence = Array.isArray(storedRecord?.evidence) ? storedRecord.evidence : [];
@@ -609,6 +621,7 @@ export function evaluateCompliance({
     approvers,
     policy: activePolicy,
     waiver: waiverState.waiver,
+    waiverStatus: waiverState.status,
   });
   const sealValid =
     Boolean(latestSeal) &&
@@ -1130,6 +1143,7 @@ export function evaluateAllFrameworks({
   remoteLinks = [],
   storedRecord = {},
   policy = {},
+  now = Date.now(),
 }) {
   return Object.values(FRAMEWORKS).map((fw) => {
     const ev = evaluateCompliance({
@@ -1138,6 +1152,7 @@ export function evaluateAllFrameworks({
       storedRecord,
       frameworkId: fw.id,
       policy,
+      now,
     });
     return {
       frameworkId: fw.id,

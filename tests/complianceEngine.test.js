@@ -787,6 +787,18 @@ test('Emergency Break-Glass Waiver validates inputs, honors TTL expiry, cannot m
   // Sealing under active waiver captures fingerprint & changes when waiver is revoked
   const seal = createAuditSeal({ evaluation: activeEval, sealedBy: 'SecOps Admin' });
   assert.equal(seal.verdict, 'WAIVED');
+  const expiredSealedEval = evaluateCompliance({
+    issue,
+    storedRecord: {
+      waiver: activeWaiver,
+      seals: [seal],
+    },
+    now: Date.parse('2026-12-06T11:00:00Z'),
+  });
+  assert.equal(expiredSealedEval.waiverExpired, true);
+  assert.equal(expiredSealedEval.driftDetected, true);
+  assert.equal(expiredSealedEval.controls.find((c) => c.id === 'audit_sealed').passed, false);
+
   const revokedEval = evaluateCompliance({
     issue,
     storedRecord: {
@@ -803,4 +815,43 @@ test('Emergency Break-Glass Waiver validates inputs, honors TTL expiry, cannot m
   assert.ok(plan.prioritySteps.length > 0);
   assert.match(plan.rollbackRunbookTemplate, /Rollback & Recovery Runbook — FIN-42/);
   assert.ok(plan.mcpEvidenceCommands.some((c) => c.args.evidenceType === 'ROLLBACK_PLAN'));
+});
+
+test('ComplyGate system ADF comments do not falsely satisfy rollback or HIPAA/ISO verification controls', () => {
+  const issueWithSelfComments = makeIssue({
+    description: 'Migrate payment gateway configuration and update customer checkout flow.',
+    comment: {
+      comments: [
+        {
+          body: buildAuditPackAdf(
+            evaluateCompliance({
+              issue: makeIssue({
+                description:
+                  'Complete rollback plan with ePHI encryption verified and staging UAT passed.',
+              }),
+              storedRecord: {},
+            }),
+            {}
+          ),
+        },
+        {
+          body: 'ComplyGate Emergency Waiver Expired — FIN-42 rollback and HIPAA verification pending.',
+        },
+      ],
+    },
+  });
+
+  const soc2Eval = evaluateCompliance({
+    issue: issueWithSelfComments,
+    storedRecord: {},
+    frameworkId: 'SOC2_CC8_1',
+  });
+  assert.equal(soc2Eval.controls.find((c) => c.id === 'rollback_plan').passed, false);
+
+  const hipaaEval = evaluateCompliance({
+    issue: issueWithSelfComments,
+    storedRecord: { evidence: [{ id: 'ci1', type: 'CI_TEST', summary: 'Unit suite green' }] },
+    frameworkId: 'HIPAA_CHANGE',
+  });
+  assert.equal(hipaaEval.controls.find((c) => c.id === 'verification_evidence').passed, false);
 });
