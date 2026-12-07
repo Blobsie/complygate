@@ -2,6 +2,9 @@
 
 ## Submission Metadata
 - **Project Name:** ComplyGate — Regulated Change-Control & Audit Readiness for Jira
+- **GitHub Repository:** https://github.com/Blobsie/complygate
+- **Forge App ID:** `ari:cloud:ecosystem::app/821bba3d-7028-4086-a945-1a96920d1dcb` (Production `2.0.0`, Verified **Runs on Atlassian** Eligible)
+- **Cover Banner:** `docs/complygate-cover.jpg`
 - **Main Category:** Apps for Specialized Industries (FinTech, HealthTech, Regulated SaaS)
 - **Bonus Categories Eligible:**
   - Best Atlassian MCP Apps (`rovo:mcp` + `rovo:skill` + `skills/complygate-mcp/SKILL.md` + 6 typed actions)

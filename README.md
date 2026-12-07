@@ -1,8 +1,15 @@
+![ComplyGate Cover](docs/complygate-cover.jpg)
+
 # ComplyGate — Regulated Change-Control & Audit Readiness for Jira
+
+[![Runs on Atlassian](https://img.shields.io/badge/Runs_on_Atlassian-Eligible-0052CC?style=flat-square&logo=atlassian)](https://developer.atlassian.com/platform/forge/runs-on-atlassian/)
+[![Forge Runtime](https://img.shields.io/badge/Forge-nodejs22.x%20%7C%20UI%20Kit%202-00875A?style=flat-square)](https://developer.atlassian.com/platform/forge/)
+[![Unit Tests](https://img.shields.io/badge/Tests-33%2F33%20Passing-36B37E?style=flat-square)](#local-development--verification)
+[![Codegeist 2026](https://img.shields.io/badge/Codegeist-2026-6554C0?style=flat-square)](docs/DEVPOST_SUBMISSION.md)
 
 > **Codegeist 2026** submission targeting **Apps for Specialized Industries** (*FinTech / HealthTech*), **Best Atlassian MCP Apps** (`rovo:mcp`), and **Best Rovo Agents** (`rovo:agent`).
 
-ComplyGate brings automated **SOC 2 CC8.1**, **HIPAA**, and **ISO 27001 A.8.32** release compliance directly inside Jira — **Runs on Atlassian** eligible (100% zero external egress, zero external servers, zero paid API keys).
+ComplyGate brings automated **SOC 2 CC8.1**, **HIPAA**, and **ISO 27001 A.8.32** release compliance directly inside Jira — verified **Runs on Atlassian** eligible (100% zero external egress, zero external servers, zero paid API keys).
 
 ## Key Capabilities
 
@@ -31,6 +38,35 @@ ComplyGate brings automated **SOC 2 CC8.1**, **HIPAA**, and **ISO 27001 A.8.32**
 
 ## Architecture
 
+```mermaid
+flowchart LR
+    subgraph Jira["Jira Cloud (Company & Team-Managed)"]
+        IP["jira:issuePanel<br/>ComplyGate Readiness"]
+        PP["jira:projectPage<br/>Compliance Center + Charts"]
+        DG["jira:dashboardGadget<br/>Executive Readiness"]
+        WF["Workflow Validator & Auto-Seal<br/>jira:workflowValidator / PostFunction"]
+        JQL["jira:entityProperty<br/>complygateVerdict / Score / Drift / Waived"]
+    end
+
+    subgraph Forge["Atlassian Forge Runtime (Zero Egress / Runs on Atlassian)"]
+        ENG["complianceEngine.js<br/>SOC 2 CC8.1 • HIPAA • ISO 27001 A.8.32<br/>SoD Guard • Break-Glass Waivers • SHA-256 Chain"]
+        KVS[("@forge/kvs<br/>Evidence, Seals, Waivers, Drift")]
+        MON["Triggers<br/>avi:jira:updated:issue • scheduledTrigger (Hourly)"]
+    end
+
+    subgraph AI["Triple Rovo & MCP Stack"]
+        AGENT["rovo:agent<br/>ComplyGate Compliance Auditor"]
+        SKILL["rovo:skill<br/>skills/complygate-mcp/SKILL.md"]
+        MCP["rovo:mcp (6 Typed Actions)<br/>evaluate • record • scan • audit-pack • verify • remediate"]
+    end
+
+    IP & PP & DG & WF --> ENG
+    ENG <--> KVS
+    ENG --> JQL
+    MON --> ENG
+    AGENT --> SKILL --> MCP --> ENG
+```
+
 - `src/core/complianceEngine.js` — Pure, deterministic compliance evaluator (differentiated `SOC 2 CC8.1`, `HIPAA`, and `ISO 27001 A.8.32` gates, break-glass waivers, `buildRemediationPlan`), SHA-256 chained audit seal generator/verifier, chart analytics, CSV/Markdown/JSON export, and Jira ADF Audit Pack builders.
 - `src/services/storageService.js` — `@forge/kvs` persistence for project frameworks, logged evidence, peer sign-off, drift history, active waiver expiry index, and hash-chained seals.
 - `src/services/jiraService.js` — `@forge/api` (`api.asUser()` & `api.asApp()`) adapter for Jira Cloud issues, remote links, JQL search, `complygate.status` entity property sync, RBAC checks, and ADF comments.
@@ -41,6 +77,16 @@ ComplyGate brings automated **SOC 2 CC8.1**, **HIPAA**, and **ISO 27001 A.8.32**
 - `src/actions/rovoActions.js` — 6 action handlers powering `rovo:agent`, `rovo:skill`, and `rovo:mcp`.
 - `src/resolvers/index.js` — UI Kit 2 backend resolver.
 - `src/frontend/issuePanel.jsx`, `src/frontend/projectPage.jsx` & `src/frontend/dashboardGadget.jsx` — Native `@forge/react` UI Kit 2 surfaces with `DonutChart`, `BarChart`, Executive Gadget, and Multi-Format Export Suite.
+
+## 60-Second Judge Quickstart
+
+> [!IMPORTANT]
+> Install ComplyGate into a **Company-Managed Jira Project** to test Jira Workflow Validators & Post-Functions alongside the Issue Panel, Project Center, Dashboard Gadget, JQL Search, and Rovo/MCP actions.
+
+1. Open any Jira issue → expand **ComplyGate Readiness** → click **Record Peer Sign-Off** as the author to trigger a live **Separation of Duties (SoD) Violation** (`BLOCKED`).
+2. Attach **ComplyGate Release Readiness Gate** (Validator) on your *Done* workflow transition and verify Jira physically blocks the transition.
+3. Click **Seed Demo Evidence** + **Simulate Peer Sign-Off (Demo)** inside **Judge Sandbox** (or run Rovo/MCP `draft-remediation-plan` + `record-compliance-evidence`) → score hits `90/100 READY_TO_SHIP`.
+4. Click **Seal & Post Audit Pack** (`100/100`), verify the ADF audit comment + `complygateVerdict = "READY_TO_SHIP"` in Jira JQL Search, then edit the ticket description to watch **Post-Seal Drift Watcher** flag `complygateDrift = "true"`.
 
 ## Local Development & Verification
 
