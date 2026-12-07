@@ -2,6 +2,13 @@ import { deriveProjectKeyFromIssue, evaluateCompliance } from '../core/complianc
 import * as defaultJiraService from '../services/jiraService.js';
 import * as defaultStorageService from '../services/storageService.js';
 
+function formatMissingSummary(missingItems = []) {
+  const items = Array.isArray(missingItems) ? missingItems.filter(Boolean) : [];
+  if (items.length === 0) return 'open blockers or policy gate requirements';
+  if (items.length <= 3) return items.join(', ');
+  return `${items.slice(0, 3).join(', ')} (+${items.length - 3} more)`;
+}
+
 export function createWorkflowValidator({ jiraService, storageService }) {
   async function validateReleaseTransition(event = {}) {
     const issueIdOrKey = event?.issue?.key || event?.issue?.id;
@@ -25,11 +32,12 @@ export function createWorkflowValidator({ jiraService, storageService }) {
       });
 
       if (evaluation.verdict === 'BLOCKED') {
+        const missingSummary = formatMissingSummary(evaluation.missingItems);
         const reason = evaluation.sodViolation
           ? 'Separation of Duties violation: author cannot self-approve this change.'
           : evaluation.waiverExpired
-            ? `Emergency waiver expired — complete missing controls (${evaluation.missingItems.join(', ')}) or renew post-hoc audit review.`
-            : `Missing required controls: ${evaluation.missingItems.join(', ')}.`;
+            ? `Emergency waiver expired — complete missing controls (${missingSummary}) or renew post-hoc audit review.`
+            : `Missing required controls: ${missingSummary}.`;
 
         return {
           result: false,
@@ -44,7 +52,7 @@ export function createWorkflowValidator({ jiraService, storageService }) {
       ) {
         return {
           result: false,
-          errorMessage: `ComplyGate STRICT GATE (${evaluation.framework.standardCode}, ${evaluation.score}/100): Score must reach ${evaluation.policy.minPassingScore}/100 to transition. Missing: ${evaluation.missingItems.join(', ')}.`,
+          errorMessage: `ComplyGate STRICT GATE (${evaluation.framework.standardCode}, ${evaluation.score}/100): Score must reach ${evaluation.policy.minPassingScore}/100 to transition. Missing: ${formatMissingSummary(evaluation.missingItems)}.`,
         };
       }
 

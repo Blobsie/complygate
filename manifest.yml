@@ -110,7 +110,7 @@ modules:
       conversationStarters:
         - "Is this Jira issue ready to ship under SOC 2 CC8.1?"
         - "Scan my project for blocked compliance changes"
-        - "Generate and seal an Auditor Evidence Pack for this ticket"
+        - "Draft a remediation plan and rollback runbook for this issue"
         - "Verify SHA-256 audit trail integrity for this issue"
       actions:
         - evaluate-change-gate

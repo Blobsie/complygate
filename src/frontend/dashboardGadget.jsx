@@ -213,7 +213,7 @@ function GadgetDashboardView({ projectKey }) {
   return (
     <Box padding="space.200">
       <Stack space="space.200">
-        <Inline spread="space-between" alignBlock="center">
+        <Inline spread="space-between" alignBlock="center" shouldWrap>
           <Stack space="space.050">
             <Heading size="small">{`Release Readiness — ${data.projectKey}`}</Heading>
             <Text>{`Standard: ${activeFramework?.standardCode || data.frameworkId}`}</Text>
@@ -255,6 +255,14 @@ function GadgetDashboardView({ projectKey }) {
               {data.stats.blockedCount}
             </Badge>
           </Stack>
+          {(data.stats.waivedCount || 0) > 0 && (
+            <Stack space="space.050">
+              <Text>Waived</Text>
+              <Badge max={100} appearance="primaryInverted">
+                {data.stats.waivedCount}
+              </Badge>
+            </Stack>
+          )}
           <Stack space="space.050">
             <Text>Drift Alerts</Text>
             <Badge max={100} appearance="important">

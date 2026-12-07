@@ -12,7 +12,7 @@ Use this skill whenever an AI coding agent (Cursor, Claude Desktop, VS Code Copi
 
 1. `evaluate-change-gate`
    - **Inputs:** `{ issueKey: string, frameworkId?: "SOC2_CC8_1" | "HIPAA_CHANGE" | "ISO27001_A832" }`
-   - **Returns:** Risk tier (`LOW`–`CRITICAL`), score (`0`–`100`), verdict (`READY_TO_SHIP` | `CONDITIONAL_REVIEW` | `BLOCKED`), SoD status, and exact remediation steps.
+   - **Returns:** Risk tier (`LOW`–`CRITICAL`), score (`0`–`100`), verdict (`READY_TO_SHIP` | `WAIVED` | `CONDITIONAL_REVIEW` | `BLOCKED`), SoD status, and exact remediation steps.
 
 2. `record-compliance-evidence`
    - **Inputs:** `{ issueKey: string, evidenceType: "CI_TEST" | "SECURITY_SCAN" | "QA_VERIFICATION" | "ROLLBACK_PLAN" | "PEER_REVIEW" | "OTHER", summary: string, referenceUrl?: string, source?: string }`

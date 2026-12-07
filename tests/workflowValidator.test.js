@@ -180,3 +180,35 @@ test('workflowValidator permits active WAIVED tickets under strictWorkflowGate b
   assert.equal(blockedExpired.result, false);
   assert.match(blockedExpired.errorMessage, /Emergency waiver expired/);
 });
+
+test('workflowValidator caps missing controls summary to 3 items in Jira transition error', async () => {
+  const { validateReleaseTransition } = createWorkflowValidator({
+    jiraService: {
+      async getIssueWithLinksAsApp() {
+        return {
+          issue: makeIssue({
+            description: 'Short update without rollback.',
+            labels: ['payment', 'production', 'ephi'],
+          }),
+          remoteLinks: [],
+        };
+      },
+    },
+    storageService: {
+      async getProjectConfig() {
+        return {
+          frameworkId: 'HIPAA_CHANGE',
+          policy: { minPassingScore: 90, requireDualSignOffOnCritical: true },
+        };
+      },
+      async getIssueRecord() {
+        return { evidence: [], approvers: [], seals: [] };
+      },
+    },
+  });
+
+  const outcome = await validateReleaseTransition({ issue: { key: 'FIN-77' } });
+  assert.equal(outcome.result, false);
+  assert.match(outcome.errorMessage, /ComplyGate BLOCKED/);
+  assert.match(outcome.errorMessage, /\(\+\d+ more\)/);
+});
